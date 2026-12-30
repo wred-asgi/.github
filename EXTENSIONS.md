@@ -1,9 +1,9 @@
-# Wred extension contract v1.2 — Wred 0.15
+# Wred extension contract v1.2 — Wred 0.16
 
 Extensions add capabilities through ordinary Python callables. Wred does not
 discover plugins, maintain an extension registry, or depend on extension packages.
-This revision targets Wred 0.15 on Python 3.11+. Organization compatibility CI
-also tests Wred 0.14; individual packages may support 0.13 where their tests prove
+This revision targets Wred 0.16 on Python 3.11+. Organization compatibility CI
+also tests Wred 0.14 and 0.15; individual packages may support 0.13 where their tests prove
 compatibility. Contract revisions and framework versions are independent.
 Revision 1.2 preserves the v1 callable interface and adds explicit HTTP hook and
 WebSocket ownership rules. Revision 1.1 introduced the 0.15 query semantics and
@@ -79,7 +79,15 @@ to authentication; read it through `wred_auth.principal(request)`. Read bodies
 through Wred's cached `body()`/`json()` methods. Restore temporary receive wrappers
 in `finally`.
 
-## Query decoding in Wred 0.15
+Multipart uploads own the request stream. Place authentication and quotas
+before the multipart decorator. Use the injected form for the rest of the
+handler. Files close before a returned ASGI callable runs.
+
+Wred 0.16 uses `meteorjson`. Catch `json.JSONDecodeError` from the standard
+library and `TypeError` for serialization errors across supported releases.
+Extensions using a codec directly must declare their own dependency.
+
+## Query decoding since Wred 0.15
 
 Use `request.query` for decoded application values. Wred decodes raw ASGI query
 bytes as UTF-8 with replacement, then applies `parse_qsl(..., keep_blank_values=True)`

@@ -1,4 +1,4 @@
-# Production readiness — Wred 0.15
+# Production readiness — Wred 0.16
 
 This is the organization's operational baseline and release checklist, not a
 universal throughput guarantee. Run the service-backed suite and representative
@@ -9,23 +9,24 @@ rollout. Wred remains a small HTTP core; extensions do not require a core regist
 
 | Package | Candidate | Operational boundary |
 |---|---|---|
-| wred-middleware | 0.1.0 | Streaming-safe HTTP hooks; 5s/hook deadline; cleanup preserves primary failures; no implicit body buffering |
-| wred-websockets | 0.1.0 | Explicit origins; 1,000 connections/worker; 64 KiB messages; handshake/receive/send deadlines; server limits also required |
-| wred-jinja2 | 0.1.0 | Autoescaped HTML; strict undefined values; 1 MiB output, 32 renders/worker, 5s cooperative deadline; trusted templates only |
-| wred-auth | 0.2.0 | Transactional accounts; bounded Argon2 work; 64 KiB account request bodies; shared quotas required across workers |
-| wred-cache | 0.2.0 | 1 MiB encoded entries; 64 MiB retained memory values; bounded metadata/locks; Redis deadlines and lease-checked publication |
-| wred-cors | 0.2.0 | Exact-origin lookup; streaming and duplicate-header preservation; Starlette >=1.3.1,<2 |
-| wred-errors | 0.1.1 | Explicit exception mapping; cancellation propagates; returned streaming responses execute outside the handler mapper |
-| wred-lifespan | 0.1.1 | Per-hook deadlines; cleanup after partial startup and cancellation; cooperative asyncio required |
-| wred-pagination | 0.2.0 | Default 100-item maximum and 10,000 offset cap; signed, bounded cursors; indexed deterministic ordering |
-| wred-pydantic | 0.2.1 | Streaming body limits; bounded input validation; preserved native responses; locally bundled Swagger UI 5.34.1 loaded at mount |
-| wred-ratelimit | 0.1.1 | Atomic Redis quotas; bounded pools/deadlines; fail closed by default; trusted peer identity |
+| wred-middleware | 0.1.1 | Streaming-safe HTTP hooks; 5s/hook deadline; cleanup preserves primary failures; no implicit body buffering |
+| wred-multipart | 0.1.1 | Streaming forms, 128 MiB request cap, shared 1 MiB in-memory file budget and temporary file cleanup |
+| wred-websockets | 0.1.1 | Explicit origins; 1,000 connections/worker; 64 KiB messages; handshake/receive/send deadlines; server limits also required |
+| wred-jinja2 | 0.1.1 | Autoescaped HTML; strict undefined values; 1 MiB output, 32 renders/worker, 5s cooperative deadline; trusted templates only |
+| wred-auth | 0.2.1 | Transactional accounts; bounded Argon2 work; 64 KiB account request bodies; shared quotas required across workers |
+| wred-cache | 0.2.1 | 1 MiB encoded entries; 64 MiB retained memory values; bounded metadata/locks; Redis deadlines and lease-checked publication |
+| wred-cors | 0.2.1 | Exact-origin lookup; streaming and duplicate-header preservation; Starlette >=1.3.1,<2 |
+| wred-errors | 0.1.2 | Explicit exception mapping; cancellation propagates; returned streaming responses execute outside the handler mapper |
+| wred-lifespan | 0.1.2 | Per-hook deadlines; cleanup after partial startup and cancellation; cooperative asyncio required |
+| wred-pagination | 0.2.1 | Default 100-item maximum and 10,000 offset cap; signed, bounded cursors; indexed deterministic ordering |
+| wred-pydantic | 0.2.2 | Streaming body limits; bounded input validation; preserved native responses; locally bundled Swagger UI 5.34.1 loaded at mount |
+| wred-ratelimit | 0.1.2 | Atomic Redis quotas; bounded pools/deadlines; fail closed by default; trusted peer identity |
 
-All eleven candidates admit Wred 0.15 and Python >=3.11. The shared contract is
+All twelve candidates admit Wred 0.16 and Python >=3.11. The shared contract is
 [revision 1.2](EXTENSIONS.md); its revision is independent of the Wred version.
-CORS, lifespan, Jinja, middleware, and WebSockets require Wred >=0.14; the other extensions also declare
+CORS, lifespan, Jinja, middleware, multipart, and WebSockets require Wred >=0.14; the other extensions also declare
 0.13 support.
-Organization CI covers 0.14 and 0.15. The Pydantic tox matrix additionally covers
+Organization CI covers 0.14, 0.15 and 0.16. The Pydantic tox matrix additionally covers
 0.13. Test older per-package combinations before selecting them for deployment.
 
 ## Upgrade notes
@@ -33,10 +34,14 @@ Organization CI covers 0.14 and 0.15. The Pydantic tox matrix additionally cover
 - Upgrade the extension set together in a lock file. Resolve all desired extras in
   one transaction, run `pip check`, and test the actual wheels. Auth requires
   PyJWT >=2.15.1, Authlib >=1.9.1, cryptography >=50, and optional PyMongo >=4.18.3.
-  Cache requires orjson >=3.11.6. These floors exclude known affected versions;
-  they do not replace ongoing advisory scanning. Lock orjson >=3.11.6 even when
-  deploying Wred without caching: the core's broad dependency range permits older
-  versions. Never reuse an old environment without resolving its dependencies.
+- Wred 0.16 and wred-cache 0.2.1 use `meteorjson>=3.13.0,<4`. Check the
+  resolved environment for extensions or other dependencies that still install
+  `orjson`. Legacy Wred versions depend on it and are tested for compatibility
+  only. See the [advisories](https://osv.dev/list?q=orjson) before deployment.
+  Catch `json.JSONDecodeError` instead of importing a codec-specific exception.
+- Give multipart uploads a private disk-backed temporary directory and reserve
+  space for concurrent uploads. Read files inside the handler. Avoid buffering
+  the body in earlier middleware.
 - Cache backend waits now default to 0.5 seconds; oversize responses bypass storage.
   Account bodies above 64 KiB now return 413. Pagination offsets above 10,000 now
   return 422; use indexed cursors, a measured custom cap, or explicitly opt into
@@ -93,7 +98,7 @@ Organization CI covers 0.14 and 0.15. The Pydantic tox matrix additionally cover
 
 ## Reproducible gates
 
-The [validation script](scripts/validate.py) resolves all eleven source checkouts,
+The [validation script](scripts/validate.py) resolves all twelve source checkouts,
 checks dependencies, builds wheels and sdists, rebuilds every sdist, installs the
 wheels, and runs copied package/composition tests away from the source directories.
 It requires service URLs instead of silently skipping all service coverage. It
@@ -105,15 +110,16 @@ source and vendored browser assets are reviewed separately.
 export WRED_TEST_REDIS=redis://127.0.0.1:6379/15
 export WRED_TEST_POSTGRES=postgresql+asyncpg://user:password@127.0.0.1/test_database
 export WRED_TEST_MONGODB='mongodb://127.0.0.1:27017/?replicaSet=test'
-python .github/scripts/validate.py --extensions . --wred 0.15
+python .github/scripts/validate.py --extensions . --wred 0.16
 ```
 
 Use disposable services: tests migrate/drop SQL tables and create/drop MongoDB
 collections. Install a local `redis-server` binary too: the outage/restart tests
 launch their own isolated instance. The [reusable workflow](.github/workflows/extensions.yml) runs this
-process on Python 3.11–3.14, including Wred 0.14 and the common runtime dependency floors in
-[constraints-minimum.txt](constraints-minimum.txt). Every
-extension calls it for pushes and pull requests; the organization also runs weekly
+process on Python 3.11–3.14, with Wred 0.16 and the common runtime dependency floors in
+[constraints-minimum.txt](constraints-minimum.txt). After the audited 0.16 run, the Python 3.11 job
+checks older Wred releases separately for functional compatibility.
+The extension repositories run CI on pushes and pull requests; the organization also runs weekly
 to catch dependency drift. Cross-repository changes need a coordinated green run
 once all candidates are available. Select these checks as required branch checks
 in GitHub before enforcing a release policy; adding workflow files alone does not

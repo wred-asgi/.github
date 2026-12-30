@@ -4,7 +4,7 @@ Small core. Explicit behavior. Optional capabilities.
 
 [Wred](https://github.com/wred-asgi/wred) is an ultra-minimal Python ASGI framework
 for JSON APIs, pronounced “red.” Its core handles routing, requests, and responses.
-`orjson` is its only required dependency. Applications choose their own validation,
+[meteorjson](https://github.com/trailofbits/meteorjson) is its only required dependency. Applications choose their own validation,
 authentication, storage, and deployment tools.
 
 ```python
@@ -78,6 +78,6 @@ when they must run on hits. Use shared storage for multiworker quotas and cache
 invalidation. See the [contract and production guidance](https://github.com/wred-asgi/.github/blob/main/EXTENSIONS.md) for
 ordering, request state, metadata, and compatibility expectations.
 
-The current baseline targets **Wred 0.15**. Read the [production and migration guide](https://github.com/wred-asgi/.github/blob/main/PRODUCTION.md)
+The current baseline targets **Wred 0.16**. Read the [production and migration guide](https://github.com/wred-asgi/.github/blob/main/PRODUCTION.md)
 for per-package limits, shared storage, failure policy, and reproducible release
-gates. Candidate source compatibility does not imply every package is published.
+gates. The [PyPI release](https://pypi.org/project/wred/) includes installation and upgrade notes.

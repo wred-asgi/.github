@@ -16,6 +16,7 @@ from wred_cors import cors_application
 from wred_errors import handle_errors
 from wred_jinja2 import Templates
 from wred_lifespan import lifespan_application
+from wred_multipart import Limits, multipart
 from wred_pagination import paginate
 from wred_pydantic import OpenAPI, operation, path, query, response
 from wred_ratelimit import Limiter
@@ -76,7 +77,7 @@ async def verify(token):
     return Principal(token)
 
 
-@pytest.mark.skipif(version("wred") != "0.15", reason="Wred 0.15 decoding contract")
+@pytest.mark.skipif(version("wred") in ("0.13", "0.14"), reason="Wred 0.15 decoding contract")
 async def test_query_decoding_preserves_validation_and_raw_cache_identity():
     calls = 0
     async with Cache() as cache:
@@ -449,3 +450,27 @@ async def test_websockets_pass_through_http_policy_and_single_lifespan_owner():
         "lifespan.startup.complete",
         "lifespan.shutdown.complete",
     ]
+
+
+@pytest.mark.parametrize("outer", ["path", "multipart"])
+async def test_file_upload_and_path_validation(outer):
+    app = App()
+    files = []
+
+    async def handler(request, item_id, path, form):
+        assert request.scope["wred.extensions.route_kwargs"] == {"item_id": item_id}
+        upload = form.getfiles("file")[0]
+        files.append(upload)
+        assert upload.on_disk
+        return {"id": path.item_id, "text": (await upload.read()).decode()}
+
+    validate = path(Route)
+    parse = multipart(limits=Limits(memory_limit=0))
+    route = validate(parse(handler)) if outer == "path" else parse(validate(handler))
+    app.route("/items/{item_id}", methods=["POST"])(route)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app), base_url="http://test"
+    ) as client:
+        response = await client.post("/items/7", files={"file": ("a.txt", b"hello")})
+        assert response.json() == {"id": 7, "text": "hello"}
+        assert files[0].closed

@@ -20,6 +20,7 @@ PACKAGES = {
     "jinja2": "test",
     "lifespan": "test",
     "middleware": "test",
+    "multipart": "test",
     "pagination": "test,sqlalchemy",
     "pydantic": "test",
     "ratelimit": "test,redis",
@@ -37,7 +38,7 @@ def main():
     parser.add_argument(
         "--organization", type=Path, default=Path(__file__).resolve().parents[1]
     )
-    parser.add_argument("--wred", choices=("0.14", "0.15"), default="0.15")
+    parser.add_argument("--wred", choices=("0.14", "0.15", "0.16"), default="0.16")
     parser.add_argument("--starlette", default=None)
     parser.add_argument(
         "--minimum",
