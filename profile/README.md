@@ -34,6 +34,7 @@ they can evolve together without becoming one large framework.
 | Package | Capability |
 |---|---|
 | [wred-middleware](https://github.com/wred-asgi/wred-middleware) | Async request/response hooks and streaming-safe HTTP policy |
+| [wred-multipart](https://github.com/wred-asgi/wred-multipart) | Streaming multipart forms and file uploads with automatic disk rollover |
 | [wred-websockets](https://github.com/wred-asgi/wred-websockets) | WebSocket routes, origin policy, bounded connections/messages |
 | [wred-jinja2](https://github.com/wred-asgi/wred-jinja2) | Async HTML templates, autoescaping, bounded rendering |
 | [wred-pydantic](https://github.com/wred-asgi/wred-pydantic) | Validation, serialization, OpenAPI, bundled Swagger UI |
